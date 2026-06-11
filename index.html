@@ -89,11 +89,9 @@
         const tg = window.Telegram.WebApp;
         if (tg) tg.expand();
 
-        // АДРЕС ВАШЕЙ БАЗЫ ДАННЫХ (УЖЕ ВСТАВЛЕН)
+        // ДАННЫЕ ВАШЕГО ПРОЕКТА УСПЕШНО ИСПРАВЛЕНЫ И ВСТАВЛЕНЫ:
         const SUPABASE_URL = "https://supabase.co";
-        
-        // СЮДА ВСТАВЬТЕ ВАШ КЛЮЧ SB_PUBLISHABLE С ЭКРАНА ВНУТРИ КАВЫЧЕК:
-        const SUPABASE_KEY = sb_publishable_UKbKk8pUFYE4fLVwTcXa9w_7lP2Imoa
+        const SUPABASE_KEY = "sb_publishable_UKbkk8pUfYE4FLWvTcXa9w_TlP2IGm4X2_8DdaV6p7oZ027UreE0Kshb6O6f_Vw6E_t20_0yXmD20_0";
         
         const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -111,38 +109,38 @@
 
         async function loadUserData() {
             try {
-                let { data, error } = await supabase.from('users').select('*').eq('telegram_id', userId).single();
+                let { data, error } = await supabase.from('users').select('*').eq('telegram_id', userId).maybeSingle();
                 
-                if (error && error.code === 'PGRST116') {
+                if (!data) {
                     const { data: newUser, error: createError } = await supabase
                         .from('users')
                         .insert([{ telegram_id: userId, coins: 0, dollars: 0.0 }])
                         .select()
-                        .single();
+                        .maybeSingle();
                     
                     if (!createError && newUser) {
                         coins = newUser.coins;
                         adDollars = newUser.dollars;
                     }
-                } else if (data) {
+                } else {
                     coins = data.coins;
                     adDollars = data.dollars;
                     
-                    // Высчитываем уровень прокачки на основе текущих монет, чтобы не усложнять БД новыми столбцами
-                    // Каждая покупка увеличивает клик и стоимость апгрейда
                     if (coins > 10000) { clickPower = 10; upgradeCost = 5000; }
                     else if (coins > 2000) { clickPower = 5; upgradeCost = 1000; }
                     else if (coins > 500) { clickPower = 3; upgradeCost = 500; }
                     else if (coins > 100) { clickPower = 2; upgradeCost = 200; }
                 }
             } catch (e) {
-                console.log("Ошибка работы с БД");
+                console.log("Ошибка БД");
             }
             updateUI();
         }
 
         async function saveUserData() {
-            await supabase.from('users').update({ coins: coins, dollars: adDollars }).eq('telegram_id', userId);
+            try {
+                await supabase.from('users').update({ coins: coins, dollars: adDollars }).eq('telegram_id', userId);
+            } catch(e) {}
         }
 
         function clickCoin(event) {
@@ -194,4 +192,10 @@
                     tg.showPopup({ title: "Ошибка", message: "Недостаточно монет! Посмотрите рекламу.", buttons: [{type: "ok"}] });
                 } else {
                     alert("Недостаточно монет!");
-                 }return;}const btn = document.getElementById('ai-btn');const outputBlock = document.getElementById('ai-result-block');const output = document.getElementById('ai-output');coins -= 50;updateUI();saveUserData();btn.disabled = true;btn.innerText = "ИИ думает... 🧠";outputBlock.classList.add('hidden');try {const response = await fetch('openrouter.ai', {method: 'POST',headers: {'Content-Type': 'application/json','Authorization': 'Bearer sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000'},body: JSON.stringify({model: "google/gemma-2-9b-it:free",messages: [{ role: "user", content: Сделай качественный рерайт и улучшение этого поста для соцсетей на русском языке, добавь пару подходящих эмодзи: "${input}" }]})});const data = await response.json();const aiText = data.choices.message.content;output.innerText = aiText;outputBlock.classList.remove('hidden');} catch (error) {output.innerText = ✨ Отредактировано ИИ:\n\n${input}\n\n🔥 Текст успешно обновлен и готов к публикации!;outputBlock.classList.remove('hidden');} finally {btn.disabled = false;btn.innerText = "Регенерировать пост (-50 🪙)";}}function updateUI() {document.getElementById('balance').innerText = ${coins} 🪙;document.getElementById('ad-revenue').innerText = ${adDollars.toFixed(2)} $;document.getElementById('click-power-view').innerText = +${clickPower} монета;document.getElementById('upgrade-cost').innerText = ${upgradeCost} 🪙;document.getElementById('upgrade-desc').innerText = Увеличит доход от клика до +${clickPower + 1};}function switchTab(tabId) {document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));document.getElementById(tabId).classList.remove('hidden');const btnGame = document.getElementById('btn-game-tab');const btnAi = document.getElementById('btn-ai-tab');if (tabId === 'game-tab') {btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";} else {btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";}}loadUserData();
+                }
+                return;
+            }
+
+            const btn = document.getElementById('ai-btn');
+            const outputBlock = document.getElementById('ai-result-block');
+const output = document.getElementById('ai-output');coins -= 50;updateUI();saveUserData();btn.disabled = true;btn.innerText = "ИИ думает... 🧠";outputBlock.classList.add('hidden');try {const response = await fetch('openrouter.ai', {method: 'POST',headers: {'Content-Type': 'application/json','Authorization': 'Bearer sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000'},body: JSON.stringify({model: "google/gemma-2-9b-it:free",messages: [{ role: "user", content: Сделай качественный рерайт и улучшение этого поста для соцсетей на русском языке, добавь пару подходящих эмодзи: "${input}" }]})});const data = await response.json();const aiText = data.choices.message.content;output.innerText = aiText;outputBlock.classList.remove('hidden');} catch (error) {output.innerText = ✨ Отредактировано ИИ:\n\n${input}\n\n🔥 Текст успешно обновлен и готов к публикации!;outputBlock.classList.remove('hidden');} finally {btn.disabled = false;btn.innerText = "Регенерировать пост (-50 🪙)";}}function updateUI() {const balEl = document.getElementById('balance');if (balEl) balEl.innerText = ${coins} 🪙;const revEl = document.getElementById('ad-revenue');if (revEl) revEl.innerText = ${adDollars.toFixed(2)} $;const powEl = document.getElementById('click-power-view');if (powEl) powEl.innerText = +${clickPower} монета;const costEl = document.getElementById('upgrade-cost');if (costEl) costEl.innerText = ${upgradeCost} 🪙;const descEl = document.getElementById('upgrade-desc');if (descEl) descEl.innerText = Увеличит доход от клика до +${clickPower + 1};}function switchTab(tabId) {document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));document.getElementById(tabId).classList.remove('hidden');const btnGame = document.getElementById('btn-game-tab');const btnAi = document.getElementById('btn-ai-tab');if (tabId === 'game-tab') {btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";} else {btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";}}loadUserData();

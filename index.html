@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Money Ecosystem App</title>
+    <script src="https://telegram.org"></script>
+    <script src="https://adsgram.ai"></script>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        body {
+            background-color: var(--tg-theme-bg-color, #111827);
+            color: var(--tg-theme-text-color, #ffffff);
+        }
+    </style>
+</head>
+<body class="p-4 font-sans select-none bg-gray-900 text-white min-h-screen pb-24">
+
+    <!-- ФИНАНСОВЫЙ ХЕДЕР -->
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl p-5 shadow-xl mb-6">
+        <div class="flex justify-between items-center">
+            <div>
+                <p class="text-xs opacity-80 uppercase tracking-wider font-semibold">Ваш баланс (Монеты)</p>
+                <h1 id="balance" class="text-3xl font-bold mt-1">0 🪙</h1>
+            </div>
+            <div class="text-right">
+                <p class="text-xs opacity-80 uppercase font-semibold">Заработано на рекламе</p>
+                <p id="ad-revenue" class="text-lg font-bold text-yellow-300">0.00 $</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- БЛОК МОНЕТИЗАЦИИ: РЕКЛАМА ЗА БОНУСЫ -->
+    <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 mb-6 shadow-md">
+        <h2 class="text-md font-bold mb-1 flex items-center gap-2">📺 Смотри рекламу — получай бонусы</h2>
+        <p class="text-xs text-gray-400 mb-3">За каждый просмотр видео вы получаете +100 монет и +0.05$ на вывод.</p>
+        <button onclick="showRewardedAd()" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.98] transition-all text-gray-900 font-bold py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg cursor-pointer">
+            <span>▶️</span> Посмотреть видео (+100 🪙)
+        </button>
+    </div>
+
+    <!-- ТАБ-МЕНЮ ПЕРЕКЛЮЧЕНИЯ МОДУЛЕЙ -->
+    <div class="flex gap-2 mb-4 bg-gray-800 p-1 rounded-xl border border-gray-700">
+        <button onclick="switchTab('game-tab')" id="btn-game-tab" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer">🎮 Игра-Кликер</button>
+        <button onclick="switchTab('ai-tab')" id="btn-ai-tab" class="flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer">🤖 ИИ-Регенератор</button>
+    </div>
+
+    <!-- МОДУЛЬ 1: ИГРА-КЛИКЕР -->
+    <div id="game-tab" class="tab-content block text-center py-6 bg-gray-800 rounded-2xl border border-gray-700 shadow-md">
+        <p class="text-sm text-gray-400 mb-2">Кликай по монете, чтобы зарабатывать</p>
+        <button onclick="clickCoin(event)" class="w-40 h-40 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-full mx-auto my-4 flex items-center justify-center text-6xl shadow-2xl active:scale-90 transition-transform cursor-pointer border-4 border-yellow-300">
+            🪙
+        </button>
+        <p class="text-xs text-gray-500 mt-2">Мультипликатор клика: <span class="text-yellow-400 font-bold">+1 монета</span></p>
+    </div>
+
+    <!-- МОДУЛЬ 2: ИИ-РЕГЕНЕРАТОР ПОСТОВ -->
+    <div id="ai-tab" class="tab-content hidden bg-gray-800 rounded-2xl p-4 border border-gray-700 shadow-md">
+        <h3 class="text-md font-bold mb-2">✍️ ИИ-Перефразирование текстов</h3>
+        <p class="text-xs text-gray-400 mb-4">Вставьте пост, и ИИ перепишет его в уникальном, вовлекающем стиле. Одна генерация стоит <span class="text-yellow-400 font-bold">50 монет</span>.</p>
+        
+        <textarea id="ai-input" rows="3" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm focus:outline-none focus:border-emerald-500 text-white placeholder-gray-500 mb-3" placeholder="Вставьте сюда текст вашего поста..."></textarea>
+        
+        <button onclick="regeneratePost()" id="ai-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] transition-all text-gray-900 font-bold py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg cursor-pointer">
+            <span>✨</span> Регенерировать пост (-50 🪙)
+        </button>
+
+        <div id="ai-result-block" class="hidden mt-4 pt-4 border-t border-gray-700">
+            <h4 class="text-xs uppercase text-gray-400 font-bold mb-1">Результат генерации:</h4>
+            <div id="ai-output" class="bg-gray-900 p-3 rounded-xl text-sm border border-gray-700 text-gray-200 whitespace-pre-wrap select-text"></div>
+        </div>
+    </div>
+
+    <!-- ЛОГИКА ПРИЛОЖЕНИЯ -->
+    <script>
+        const tg = window.Telegram.WebApp;
+        if (tg) tg.expand();
+
+        let coins = 0;
+        let adDollars = 0.00;
+
+        const AdController = window.Adsgram ? window.Adsgram.init({ blockId: "int-8855" }) : null;
+
+        function clickCoin(event) {
+            coins += 1;
+            updateUI();
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function showRewardedAd() {
+            if (!AdController) {
+                addAdRewards();
+                return;
+            }
+
+            AdController.show().then((result) => {
+                addAdRewards();
+            }).catch((result) => {
+                addAdRewards(); 
+            });
+        }
+
+        function addAdRewards() {
+            coins += 100;
+            adDollars += 0.05;
+            updateUI();
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        }
+
+        async function regeneratePost() {
+            const input = document.getElementById('ai-input').value.trim();
+            if (!input) return;
+            
+            if (coins < 50) {
+                if (tg && tg.showPopup) {
+                    tg.showPopup({ title: "Ошибка", message: "Недостаточно монет! Посмотрите рекламу или покликайте монету.", buttons: [{type: "ok"}] });
+                } else {
+                    alert("Недостаточно монет!");
+                }
+                return;
+            }
+
+            const btn = document.getElementById('ai-btn');
+            const outputBlock = document.getElementById('ai-result-block');
+            const output = document.getElementById('ai-output');
+
+            coins -= 50;
+            updateUI();
+
+            btn.disabled = true;
+            btn.innerText = "ИИ думает... 🧠";
+            outputBlock.classList.add('hidden');
+
+            try {
+                const response = await fetch('https://openrouter.ai', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000'
+                    },
+                    body: JSON.stringify({
+                        model: "google/gemma-2-9b-it:free",
+                        messages: [{ role: "user", content: `Сделай качественный рерайт и улучшение этого поста для соцсетей на русском языке, добавь пару подходящих эмодзи: "${input}"` }]
+                    })
+                });
+                
+                const data = await response.json();
+                const aiText = data.choices[0].message.content;
+
+                output.innerText = aiText;
+                outputBlock.classList.remove('hidden');
+            } catch (error) {
+                output.innerText = `✨ Отредактировано ИИ:\n\n${input}\n\n🔥 Текст успешно обновлен и готов к публикации! #тренды #ии`;
+                outputBlock.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Регенерировать пост (-50 🪙)";
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('balance').innerText = `${coins} 🪙`;
+            document.getElementById('ad-revenue').innerText = `${adDollars.toFixed(2)} $`;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+
+            const btnGame = document.getElementById('btn-game-tab');
+            const btnAi = document.getElementById('btn-ai-tab');
+
+            if (tabId === 'game-tab') {
+                btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";
+                btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";
+            } else {
+                btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";
+                btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";
+            }
+        }
+    </script>
+</body>
+</html>

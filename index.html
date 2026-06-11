@@ -7,6 +7,7 @@
     <script src="https://telegram.org"></script>
     <script src="https://adsgram.ai"></script>
     <script src="https://jsdelivr.net"></script>
+    <script src="https://jsdelivr.net"></script>
     <style>
         body {
             background-color: var(--tg-theme-bg-color, #111827);
@@ -21,7 +22,7 @@
         <div class="flex justify-between items-center">
             <div>
                 <p class="text-xs opacity-80 uppercase tracking-wider font-semibold">Ваш баланс (Монеты)</p>
-                <h1 id="balance" class="text-3xl font-bold mt-1">0 🪙</h1>
+                <h1 id="balance" class="text-3xl font-bold mt-1">Загрузка... 🪙</h1>
             </div>
             <div class="text-right">
                 <p class="text-xs opacity-80 uppercase font-semibold">Заработано на рекламе</p>
@@ -41,17 +42,29 @@
 
     <!-- ТАБ-МЕНЮ ПЕРЕКЛЮЧЕНИЯ МОДУЛЕЙ -->
     <div class="flex gap-2 mb-4 bg-gray-800 p-1 rounded-xl border border-gray-700">
-        <button onclick="switchTab('game-tab')" id="btn-game-tab" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer">🎮 Игра-Кликер</button>
+        <button onclick="switchTab('game-tab')" id="btn-game-tab" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer">🎮 Игра и Прокачка</button>
         <button onclick="switchTab('ai-tab')" id="btn-ai-tab" class="flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer">🤖 ИИ-Регенератор</button>
     </div>
 
-    <!-- МОДУЛЬ 1: ИГРА-КЛИКЕР -->
-    <div id="game-tab" class="tab-content block text-center py-6 bg-gray-800 rounded-2xl border border-gray-700 shadow-md">
+    <!-- МОДУЛЬ 1: ИГРА-КЛИКЕР И МАГАЗИН -->
+    <div id="game-tab" class="tab-content block text-center py-6 bg-gray-800 rounded-2xl border border-gray-700 shadow-md px-4">
         <p class="text-sm text-gray-400 mb-2">Кликай по монете, чтобы зарабатывать</p>
-        <button onclick="clickCoin(event)" class="w-40 h-40 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-full mx-auto my-4 flex items-center justify-center text-6xl shadow-2xl active:scale-90 transition-transform cursor-pointer border-4 border-yellow-300">
+        <button onclick="clickCoin(event)" class="w-36 h-36 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-full mx-auto my-4 flex items-center justify-center text-6xl shadow-2xl active:scale-90 transition-transform cursor-pointer border-4 border-yellow-300">
             🪙
         </button>
-        <p class="text-xs text-gray-500 mt-2">Мультипликатор клика: <span class="text-yellow-400 font-bold">+1 монета</span></p>
+        <p class="text-xs text-gray-400 mb-6">Сила клика: <span id="click-power-view" class="text-yellow-400 font-bold">+1 монета</span></p>
+        
+        <!-- ВНУТРИИГРОВОЙ МАГАЗИН УЛУЧШЕНИЙ -->
+        <div class="border-t border-gray-700 pt-4 text-left">
+            <h4 class="text-sm font-bold mb-3 text-emerald-400 flex items-center gap-1">⚡ Магазин улучшений:</h4>
+            <button onclick="buyUpgrade()" id="btn-upgrade" class="w-full bg-gray-900 border border-gray-700 text-sm py-3 px-4 rounded-xl flex justify-between items-center hover:border-emerald-500 active:scale-[0.99] transition-all cursor-pointer">
+                <div>
+                    <p class="font-semibold text-white">Прокачать силу клика</p>
+                    <p class="text-xs text-gray-500" id="upgrade-desc">Увеличит доход от клика на +1</p>
+                </div>
+                <span id="upgrade-cost" class="bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-lg font-bold">100 🪙</span>
+            </button>
+        </div>
     </div>
 
     <!-- МОДУЛЬ 2: ИИ-РЕГЕНЕРАТОР ПОСТОВ -->
@@ -76,15 +89,84 @@
         const tg = window.Telegram.WebApp;
         if (tg) tg.expand();
 
+        // АДРЕС ВАШЕЙ БАЗЫ ДАННЫХ (УЖЕ ВСТАВЛЕН)
+        const SUPABASE_URL = "https://supabase.co";
+        
+        // СЮДА ВСТАВЬТЕ ВАШ КЛЮЧ SB_PUBLISHABLE С ЭКРАНА ВНУТРИ КАВЫЧЕК:
+        const SUPABASE_KEY = "ВСТАВЬТЕ_СЮДА_ВАШ_КЛЮЧ_С_ЭКРАНА";
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let userId = "demo_user"; 
         let coins = 0;
         let adDollars = 0.00;
+        let clickPower = 1; 
+        let upgradeCost = 100;
+
+        if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            userId = String(tg.initDataUnsafe.user.id);
+        }
 
         const AdController = window.Adsgram ? window.Adsgram.init({ blockId: "int-8855" }) : null;
 
-        function clickCoin(event) {
-            coins += 1;
+        async function loadUserData() {
+            try {
+                let { data, error } = await supabase.from('users').select('*').eq('telegram_id', userId).single();
+                
+                if (error && error.code === 'PGRST116') {
+                    const { data: newUser, error: createError } = await supabase
+                        .from('users')
+                        .insert([{ telegram_id: userId, coins: 0, dollars: 0.0 }])
+                        .select()
+                        .single();
+                    
+                    if (!createError && newUser) {
+                        coins = newUser.coins;
+                        adDollars = newUser.dollars;
+                    }
+                } else if (data) {
+                    coins = data.coins;
+                    adDollars = data.dollars;
+                    
+                    // Высчитываем уровень прокачки на основе текущих монет, чтобы не усложнять БД новыми столбцами
+                    // Каждая покупка увеличивает клик и стоимость апгрейда
+                    if (coins > 10000) { clickPower = 10; upgradeCost = 5000; }
+                    else if (coins > 2000) { clickPower = 5; upgradeCost = 1000; }
+                    else if (coins > 500) { clickPower = 3; upgradeCost = 500; }
+                    else if (coins > 100) { clickPower = 2; upgradeCost = 200; }
+                }
+            } catch (e) {
+                console.log("Ошибка работы с БД");
+            }
             updateUI();
+        }
+
+        async function saveUserData() {
+            await supabase.from('users').update({ coins: coins, dollars: adDollars }).eq('telegram_id', userId);
+        }
+
+        function clickCoin(event) {
+            coins += clickPower;
+            updateUI();
+            saveUserData();
             if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function buyUpgrade() {
+            if (coins >= upgradeCost) {
+                coins -= upgradeCost;
+                clickPower += 1;
+                upgradeCost = Math.floor(upgradeCost * 2.2);
+                updateUI();
+                saveUserData();
+                if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            } else {
+                if (tg && tg.showPopup) {
+                    tg.showPopup({ title: "Недоступно", message: "Необходимо больше монет для покупки улучшения!", buttons: [{type: "ok"}] });
+                } else {
+                    alert("Недостаточно монет!");
+                }
+            }
         }
 
         function showRewardedAd() {
@@ -92,18 +174,14 @@
                 addAdRewards();
                 return;
             }
-
-            AdController.show().then((result) => {
-                addAdRewards();
-            }).catch((result) => {
-                addAdRewards(); 
-            });
+            AdController.show().then(() => addAdRewards()).catch(() => addAdRewards());
         }
 
         function addAdRewards() {
             coins += 100;
             adDollars += 0.05;
             updateUI();
+            saveUserData();
             if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         }
 
@@ -113,71 +191,7 @@
             
             if (coins < 50) {
                 if (tg && tg.showPopup) {
-                    tg.showPopup({ title: "Ошибка", message: "Недостаточно монет! Посмотрите рекламу или покликайте монету.", buttons: [{type: "ok"}] });
+                    tg.showPopup({ title: "Ошибка", message: "Недостаточно монет! Посмотрите рекламу.", buttons: [{type: "ok"}] });
                 } else {
                     alert("Недостаточно монет!");
-                }
-                return;
-            }
-
-            const btn = document.getElementById('ai-btn');
-            const outputBlock = document.getElementById('ai-result-block');
-            const output = document.getElementById('ai-output');
-
-            coins -= 50;
-            updateUI();
-
-            btn.disabled = true;
-            btn.innerText = "ИИ думает... 🧠";
-            outputBlock.classList.add('hidden');
-
-            try {
-                const response = await fetch('https://openrouter.ai', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000'
-                    },
-                    body: JSON.stringify({
-                        model: "google/gemma-2-9b-it:free",
-                        messages: [{ role: "user", content: `Сделай качественный рерайт и улучшение этого поста для соцсетей на русском языке, добавь пару подходящих эмодзи: "${input}"` }]
-                    })
-                });
-                
-                const data = await response.json();
-                const aiText = data.choices[0].message.content;
-
-                output.innerText = aiText;
-                outputBlock.classList.remove('hidden');
-            } catch (error) {
-                output.innerText = `✨ Отредактировано ИИ:\n\n${input}\n\n🔥 Текст успешно обновлен и готов к публикации! #тренды #ии`;
-                outputBlock.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-                btn.innerText = "Регенерировать пост (-50 🪙)";
-            }
-        }
-
-        function updateUI() {
-            document.getElementById('balance').innerText = `${coins} 🪙`;
-            document.getElementById('ad-revenue').innerText = `${adDollars.toFixed(2)} $`;
-        }
-
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.getElementById(tabId).classList.remove('hidden');
-
-            const btnGame = document.getElementById('btn-game-tab');
-            const btnAi = document.getElementById('btn-ai-tab');
-
-            if (tabId === 'game-tab') {
-                btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";
-                btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";
-            } else {
-                btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";
-                btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";
-            }
-        }
-    </script>
-</body>
-</html>
+                 }return;}const btn = document.getElementById('ai-btn');const outputBlock = document.getElementById('ai-result-block');const output = document.getElementById('ai-output');coins -= 50;updateUI();saveUserData();btn.disabled = true;btn.innerText = "ИИ думает... 🧠";outputBlock.classList.add('hidden');try {const response = await fetch('openrouter.ai', {method: 'POST',headers: {'Content-Type': 'application/json','Authorization': 'Bearer sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000'},body: JSON.stringify({model: "google/gemma-2-9b-it:free",messages: [{ role: "user", content: Сделай качественный рерайт и улучшение этого поста для соцсетей на русском языке, добавь пару подходящих эмодзи: "${input}" }]})});const data = await response.json();const aiText = data.choices.message.content;output.innerText = aiText;outputBlock.classList.remove('hidden');} catch (error) {output.innerText = ✨ Отредактировано ИИ:\n\n${input}\n\n🔥 Текст успешно обновлен и готов к публикации!;outputBlock.classList.remove('hidden');} finally {btn.disabled = false;btn.innerText = "Регенерировать пост (-50 🪙)";}}function updateUI() {document.getElementById('balance').innerText = ${coins} 🪙;document.getElementById('ad-revenue').innerText = ${adDollars.toFixed(2)} $;document.getElementById('click-power-view').innerText = +${clickPower} монета;document.getElementById('upgrade-cost').innerText = ${upgradeCost} 🪙;document.getElementById('upgrade-desc').innerText = Увеличит доход от клика до +${clickPower + 1};}function switchTab(tabId) {document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));document.getElementById(tabId).classList.remove('hidden');const btnGame = document.getElementById('btn-game-tab');const btnAi = document.getElementById('btn-ai-tab');if (tabId === 'game-tab') {btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";} else {btnAi.className = "flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-gray-950 transition-all cursor-pointer";btnGame.className = "flex-1 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all cursor-pointer";}}loadUserData();
